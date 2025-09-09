@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fluid Mixture Calculator</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body { background: #f5f5f5; }
+  .container { max-width: 750px; margin-top: 30px; }
+  .card { margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2 class="text-center mb-4">Fluid Mixture Calculator</h2>
+  <div class="card shadow">
+    <div class="card-body">
+      <h5 class="card-title">Fluid Details (Optional Ratio)</h5>
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <label>Light Fluid Name:</label>
+          <input type="text" class="form-control fluid-name" value="IPO">
+        </div>
+        <div class="col-md-4">
+          <label>Density (g/cm³):</label>
+          <input type="number" class="form-control fluid-density" value="0.785" step="0.001">
+        </div>
+        <div class="col-md-4">
+          <label>Ratio (%):</label>
+          <input type="number" class="form-control fluid-ratio" placeholder="Optional (default 50)">
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-4">
+          <label>Heavy Fluid Name:</label>
+          <input type="text" class="form-control fluid-name" value="Water">
+        </div>
+        <div class="col-md-4">
+          <label>Density (g/cm³):</label>
+          <input type="number" class="form-control fluid-density" value="1.0" step="0.001">
+        </div>
+        <div class="col-md-4">
+          <label>Ratio (%):</label>
+          <input type="number" class="form-control fluid-ratio" placeholder="Optional (default 50)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow mt-3">
+    <div class="card-body">
+      <h5 class="card-title">Mixture & Target Details</h5>
+      <div class="row mb-3">
+        <div class="col-md-6">
+          <label>Current Mixture Density (g/cm³):</label>
+          <input type="number" id="current-density" class="form-control" value="0.94" step="0.001">
+        </div>
+        <div class="col-md-6">
+          <label>Current Mixture Temperature (°C):</label>
+          <input type="number" id="current-temp" class="form-control" value="25">
+        </div>
+      </div>
+      <div class="row mb-3">
+        <div class="col-md-6">
+          <label>Target Density (g/cm³):</label>
+          <input type="number" id="target-density" class="form-control" value="0.89" step="0.001">
+        </div>
+        <div class="col-md-6">
+          <label>Target Temperature (°C):</label>
+          <input type="number" id="target-temp" class="form-control" value="25">
+        </div>
+      </div>
+      <div>
+        <label>Total Tank Capacity (liters):</label>
+        <input type="number" id="tank-volume" class="form-control" value="25">
+      </div>
+    </div>
+  </div>
+
+  <div class="text-center mt-3">
+    <button class="btn btn-primary" onclick="calculate()">Calculate</button>
+  </div>
+
+  <div class="card shadow text-center mt-4" id="result-card" style="display:none;">
+    <div class="card-body">
+      <h5 class="card-title">Result</h5>
+      <div id="result"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function calculate() {
+  let targetDensity = parseFloat(document.getElementById('target-density').value);
+  let currentDensity = parseFloat(document.getElementById('current-density').value);
+  let volume = parseFloat(document.getElementById('tank-volume').value);
+  let currentTemp = parseFloat(document.getElementById('current-temp').value);
+  let targetTemp = parseFloat(document.getElementById('target-temp').value);
+
+  let densities = document.querySelectorAll('.fluid-density');
+  let names = document.querySelectorAll('.fluid-name');
+  let ratios = document.querySelectorAll('.fluid-ratio');
+
+  let lightFluidDensity = parseFloat(densities[0].value);
+  let heavyFluidDensity = parseFloat(densities[1].value);
+  let lightFluidName = names[0].value;
+  let heavyFluidName = names[1].value;
+
+  let ratio1 = parseFloat(ratios[0].value) || 50;
+  let ratio2 = parseFloat(ratios[1].value) || 50;
+
+  let totalRatio = ratio1 + ratio2;
+  ratio1 = ratio1 / totalRatio;
+  ratio2 = ratio2 / totalRatio;
+
+  let alpha = 0.0005;
+  let adjustedCurrentDensity = currentDensity / (1 + alpha * (targetTemp - currentTemp));
+  let mixDensity = ratio1 * lightFluidDensity + ratio2 * heavyFluidDensity;
+
+  let minPossible = Math.min(lightFluidDensity, heavyFluidDensity);
+  let maxPossible = Math.max(lightFluidDensity, heavyFluidDensity);
+
+  let addFluidName = "";
+  let addFluidDensity = 0;
+  let X = 0;
+
+  if (targetDensity < minPossible || targetDensity > maxPossible) {
+    document.getElementById('result').innerHTML = "❌ Target cannot be achieved with available fluids.";
+  } else {
+    if (adjustedCurrentDensity > targetDensity) {
+      addFluidName = lightFluidName;
+      addFluidDensity = lightFluidDensity;
+    } else {
+      addFluidName = heavyFluidName;
+      addFluidDensity = heavyFluidDensity;
+    }
+
+    let massBefore = adjustedCurrentDensity * volume;
+    let delta = addFluidDensity - adjustedCurrentDensity;
+    X = (targetDensity * volume - massBefore) / delta;
+
+    if (X < 0 || X > volume) {
+      document.getElementById('result').innerHTML = "❌ Target cannot be achieved by adding fluids.";
+    } else {
+      document.getElementById('result').innerHTML = `
+        ✅ <strong>Add:</strong> ${addFluidName}<br>
+        <strong>Quantity:</strong> ${X.toFixed(2)} liters<br>
+        <strong>Target Temperature:</strong> ${targetTemp} °C
+      `;
+    }
+  }
+  document.getElementById('result-card').style.display = 'block';
+}
+</script>
+</body>
+</html>
